@@ -201,14 +201,14 @@ def build_server(client: PiherderClient, scopes: set[str]) -> MCPServer:
             """Start a Docker prune job. Needs the edit scope.
 
             prune_type is images, containers, both, or networks. both is dangling
-            images and exited containers. Volume prune stays on the Docker page.
+            images and exited containers. Unused volumes are prune_volumes.
             HTTP 202 means accepted. HTTP 409 means a prune is already active.
             """
             kind = (prune_type or "both").strip().lower() or "both"
             if kind == "volumes":
                 return {
                     "ok": False,
-                    "detail": "Volume prune stays on the Docker page",
+                    "detail": "Unused volumes are prune_volumes",
                 }
             if kind not in ("images", "containers", "both", "networks"):
                 return {
@@ -223,6 +223,25 @@ def build_server(client: PiherderClient, scopes: set[str]) -> MCPServer:
             Needs the edit scope. One audit row. Not a docker_prune job and not scheduled.
             """
             return client.prune_build_cache(server_id)
+
+        def prune_volumes(
+            server_id: int,
+            confirm: bool = False,
+            dry_run: bool = False,
+        ) -> dict[str, Any]:
+            """Prune unused Docker volumes on one host.
+
+            dry_run true lists dangling volumes and deletes nothing. It needs the edit scope.
+            confirm true deletes them and also needs destructive and approval_skip.
+            The herder returns 403 without those scopes and does not name the volumes.
+            This call sends the caller's confirm. It does not fill in true.
+            Not a docker_prune job and not scheduled.
+            """
+            if dry_run is True:
+                return client.prune_volumes(server_id, confirm=confirm is True, dry_run=True)
+            if confirm is not True:
+                raise ValueError("confirm must be true")
+            return client.prune_volumes(server_id, confirm=True, dry_run=False)
 
         def rename_discovery_device(
             integration_id: int,
@@ -307,6 +326,7 @@ def build_server(client: PiherderClient, scopes: set[str]) -> MCPServer:
         mcp.tool(annotations=_WRITE)(set_features)
         mcp.tool(annotations=_WRITE)(prune_docker)
         mcp.tool(annotations=_WRITE)(prune_build_cache)
+        mcp.tool(annotations=_WRITE)(prune_volumes)
         mcp.tool(annotations=_WRITE)(rename_discovery_device)
         mcp.tool(annotations=_WRITE)(set_discovery_device_state)
         mcp.tool(annotations=_WRITE)(replace_stale_mac)

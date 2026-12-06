@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.4.5] - 2026-11-08
 
+### Added
+
+- `prune_volumes` prunes unused Docker volumes. `dry_run` true lists them and deletes nothing. It needs the edit scope. `confirm` true deletes them and also needs `destructive` and `approval_skip`. The herder returns 403 without those scopes and does not name the volumes. The call sends the caller's `confirm`. It is not a `docker_prune` job and it has no schedule.
+
 ### Changed
 
 - `start_move`, `start_discovery`, `scan_discovery_device`, `purge_discovery_device`, and `purge_stale_discovery_devices` send the caller's `confirm`. They do not fill in true when the caller left it out. The tool still refuses the call unless `confirm` is true.
@@ -16,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Notes
 
-- A token with `read`, `jobs`, `edit`, and `files` still has 32 tools. Volume prune stays on the Docker page.
+- A token with `read`, `jobs`, `edit`, and `files` has 33 tools. **0.4.4** had 32.
 - Operator notes: [docs/RELEASE_v0.4.5.md](docs/RELEASE_v0.4.5.md).
 
 ## [0.4.4] - 2026-10-27

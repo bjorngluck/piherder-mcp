@@ -162,6 +162,10 @@ class Recording:
         self.calls.append(("prune_build_cache", server_id))
         return {"ok": True, "audit_id": 3}
 
+    def prune_volumes(self, server_id, *, confirm, dry_run):
+        self.calls.append(("prune_volumes", server_id, confirm, dry_run))
+        return {"ok": True, "dry_run": dry_run, "confirm": confirm}
+
 
 def _tools(scopes):
     from mcp import Client
@@ -203,6 +207,7 @@ def test_scopes_add_write_tools_and_mark_them_destructive():
         "set_features",
         "prune_docker",
         "prune_build_cache",
+        "prune_volumes",
         "rename_discovery_device",
         "set_discovery_device_state",
         "replace_stale_mac",
@@ -217,7 +222,8 @@ def test_scopes_add_write_tools_and_mark_them_destructive():
     assert by_name["start_discovery"].annotations.destructive_hint is True
     assert by_name["scan_discovery_device"].annotations.destructive_hint is True
     assert by_name["purge_discovery_device"].annotations.destructive_hint is True
-    assert "Volume prune stays on the Docker page" in (by_name["prune_docker"].description or "")
+    assert "Unused volumes are prune_volumes" in (by_name["prune_docker"].description or "")
+    assert by_name["prune_volumes"].annotations.destructive_hint is True
     assert by_name["read_discovery"].annotations.read_only_hint is True
     assert by_name["list_discovery_devices"].annotations.read_only_hint is True
     assert by_name["fleet_summary"].annotations.read_only_hint is True
@@ -643,12 +649,61 @@ def test_prune_docker_refuses_volumes_and_posts_kind():
             return volumes, images, other
 
     volumes, images, other = asyncio.run(run())
-    assert volumes.structured_content["detail"] == "Volume prune stays on the Docker page"
+    assert volumes.structured_content["detail"] == "Unused volumes are prune_volumes"
     assert other.structured_content["detail"] == (
         "prune_type must be images, containers, both, or networks"
     )
     assert images.structured_content["prune_type"] == "images"
     assert api.calls == [("prune_docker", 4, "images")]
+
+
+def test_prune_volumes_sends_the_caller_confirm_and_dry_run():
+    from mcp import Client
+
+    api = Recording()
+    server = build_server(api, {"read", "edit"})
+
+    async def run():
+        async with Client(server) as client:
+            preview = await client.call_tool(
+                "prune_volumes", {"server_id": 4, "dry_run": True}
+            )
+            missing = await client.call_tool("prune_volumes", {"server_id": 4})
+            deleted = await client.call_tool(
+                "prune_volumes", {"server_id": 4, "confirm": True}
+            )
+            return preview, missing, deleted
+
+    preview, missing, deleted = asyncio.run(run())
+    assert preview.structured_content["dry_run"] is True
+    assert missing.is_error is True
+    assert deleted.structured_content["confirm"] is True
+    assert api.calls == [
+        ("prune_volumes", 4, False, True),
+        ("prune_volumes", 4, True, False),
+    ]
+
+
+def test_http_prune_volumes_posts_both_flags():
+    seen = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        body = httpx2.Response(200, content=request.content).json()
+        seen.append((request.method, request.url.path, body))
+        return httpx2.Response(200, json={"ok": True, "dry_run": body["dry_run"]})
+
+    client = PiherderClient(
+        "https://herder.example",
+        "ph_test",
+        transport=httpx2.MockTransport(handler),
+    )
+    client.prune_volumes(4, confirm=False, dry_run=True)
+    client.prune_volumes(4, confirm=True, dry_run=False)
+    assert seen == [
+        ("POST", "/api/v1/servers/4/docker/volumes", {"confirm": False, "dry_run": True}),
+        ("POST", "/api/v1/servers/4/docker/volumes", {"confirm": True, "dry_run": False}),
+    ]
+    client.close()
 
 
 def test_http_prune_posts_kind_and_keeps_409():

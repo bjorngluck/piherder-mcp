@@ -14,7 +14,7 @@ stdio process that lets Cursor, Claude, Codex, Windsurf, Continue, Goose, and ot
 
 It runs on the computer that runs the agent. It is not part of the PiHerder image. PiHerder **[v1.11.0](https://github.com/bjorngluck/piherder/blob/v1.11.0/docs/RELEASE_v1.11.0.md)** also serves `POST /mcp` on the herder, including browser sign-in. This adapter does not use that sign-in. It is the air-gapped fallback for a machine that cannot reach that URL. The public demo is not a target.
 
-**Adapter 0.4.5** calls the PiHerder bearer API. `trigger_job` accepts the same list as hosted `/mcp` on PiHerder **v1.11.0**, including `container_start`, `container_stop`, `container_restart`, and `container_redeploy`. `start_move`, `read_discovery`, and `start_discovery` match the hosted tools. `list_discovery_devices`, `rename_discovery_device`, `set_discovery_device_state`, `link_discovery_device`, `unlink_discovery_device`, `purge_discovery_device`, `purge_stale_discovery_devices`, and `scan_discovery_device` tidy LAN Discovery devices. Move, scan, and the two purge calls send the caller's `confirm` and refuse the call unless it is true. `list_servers` and `get_server` include `effective_backup_schedule`, `next_backup_run`, and `backup_scheduled`. `prune_docker` starts a Docker prune of `images`, `containers`, `both`, or `networks`. Volume prune stays on the Docker page. `list_alerts` returns open notifications. `prune_build_cache` clears the Docker build cache and the buildx cache. `replace_stale_mac` ignores a stale LAN Discovery row and copies its custom fields. `fleet_summary` returns counts and states. `since` is optional ISO-8601 and does not replace `summary`. A herder without `GET /api/v1/fleet/summary` returns 404. MCP registry name: `io.github.bjorngluck/piherder-mcp` (see [`server.json`](server.json)). Herder notes: [PiHerder v1.14.0](https://github.com/bjorngluck/piherder/blob/v1.14.0/docs/RELEASE_v1.14.0.md). Adapter notes: [v0.4.5](docs/RELEASE_v0.4.5.md) · [CHANGELOG.md](CHANGELOG.md). PyPI package: **[0.4.5](https://pypi.org/project/piherder-mcp/0.4.5/)**.
+**Adapter 0.4.5** calls the PiHerder bearer API. `trigger_job` accepts the same list as hosted `/mcp` on PiHerder **v1.11.0**, including `container_start`, `container_stop`, `container_restart`, and `container_redeploy`. `start_move`, `read_discovery`, and `start_discovery` match the hosted tools. `list_discovery_devices`, `rename_discovery_device`, `set_discovery_device_state`, `link_discovery_device`, `unlink_discovery_device`, `purge_discovery_device`, `purge_stale_discovery_devices`, and `scan_discovery_device` tidy LAN Discovery devices. Move, scan, and the two purge calls send the caller's `confirm` and refuse the call unless it is true. `list_servers` and `get_server` include `effective_backup_schedule`, `next_backup_run`, and `backup_scheduled`. `prune_docker` starts a Docker prune of `images`, `containers`, `both`, or `networks`. `prune_volumes` prunes unused Docker volumes. `dry_run` true lists them and deletes nothing. `confirm` true deletes them and also needs `destructive` and `approval_skip`. `list_alerts` returns open notifications. `prune_build_cache` clears the Docker build cache and the buildx cache. `replace_stale_mac` ignores a stale LAN Discovery row and copies its custom fields. `fleet_summary` returns counts and states. `since` is optional ISO-8601 and does not replace `summary`. A herder without `GET /api/v1/fleet/summary` returns 404. MCP registry name: `io.github.bjorngluck/piherder-mcp` (see [`server.json`](server.json)). Herder notes: [PiHerder v1.14.0](https://github.com/bjorngluck/piherder/blob/v1.14.0/docs/RELEASE_v1.14.0.md). Adapter notes: [v0.4.5](docs/RELEASE_v0.4.5.md) · [CHANGELOG.md](CHANGELOG.md). PyPI package: **[0.4.5](https://pypi.org/project/piherder-mcp/0.4.5/)**.
 
 ## Install
 
@@ -78,7 +78,7 @@ The same operating note is in `skills/piherder/SKILL.md` (Grok), `clients/cursor
 
 ## Tools
 
-A token with `read`, `jobs`, `edit`, and `files` has these 32 tools. A missing scope hides that group. A token without `read` exits on stderr and lists nothing.
+A token with `read`, `jobs`, `edit`, and `files` has these 33 tools. A missing scope hides that group. A token without `read` exits on stderr and lists nothing.
 
 | Tool | Scope | What it does |
 |------|--------|----------------|
@@ -99,8 +99,9 @@ A token with `read`, `jobs`, `edit`, and `files` has these 32 tools. A missing s
 | `start_discovery` | `jobs` | Start a scan of the saved LAN Discovery ranges. `confirm` must be true. |
 | `scan_discovery_device` | `jobs` | Scan one device inside those ranges. `confirm` must be true. |
 | `set_features` | `edit` | Toggle `backup`, `os_patch`, or `docker`. Omit a field to leave it unchanged. |
-| `prune_docker` | `edit` | Start a Docker prune job. `prune_type` is `images`, `containers`, `both`, or `networks`. Volume prune stays on the Docker page. |
+| `prune_docker` | `edit` | Start a Docker prune job. `prune_type` is `images`, `containers`, `both`, or `networks`. Unused volumes are `prune_volumes`. |
 | `prune_build_cache` | `edit` | Prune the Docker build cache and the buildx cache on one host. One audit row. Not a `docker_prune` job and not scheduled. |
+| `prune_volumes` | `edit` | Prune unused Docker volumes. `dry_run` true lists them and deletes nothing. `confirm` true deletes them and also needs `destructive` and `approval_skip`. The herder returns 403 without those scopes. Not a `docker_prune` job and not scheduled. |
 | `rename_discovery_device` | `edit` | Set the operator name. Kind and map role stay. |
 | `set_discovery_device_state` | `edit` | Set `known`, `new`, or `ignored`. |
 | `replace_stale_mac` | `edit` | Ignore a stale LAN Discovery row that shares this device's hostname and IP. Copies display name, kind override, and notes onto this MAC. One audit row. |
@@ -115,7 +116,7 @@ A token with `read`, `jobs`, `edit`, and `files` has these 32 tools. A missing s
 | `rename_file` | `files` | Rename inside the current directory. `p`, `src`, `dest`. |
 | `delete_file` | `files` | Delete one file or an empty directory. Not recursive. |
 
-Read tools set `readOnlyHint`. `set_features`, `prune_docker`, `prune_build_cache`, `replace_stale_mac`, `trigger_job`, `start_move`, `start_discovery`, `scan_discovery_device`, `rename_discovery_device`, `set_discovery_device_state`, `link_discovery_device`, `unlink_discovery_device`, `purge_discovery_device`, `purge_stale_discovery_devices`, `write_file`, `mkdir`, `rename_file`, and `delete_file` set `destructiveHint`.
+Read tools set `readOnlyHint`. `set_features`, `prune_docker`, `prune_build_cache`, `prune_volumes`, `replace_stale_mac`, `trigger_job`, `start_move`, `start_discovery`, `scan_discovery_device`, `rename_discovery_device`, `set_discovery_device_state`, `link_discovery_device`, `unlink_discovery_device`, `purge_discovery_device`, `purge_stale_discovery_devices`, `write_file`, `mkdir`, `rename_file`, and `delete_file` set `destructiveHint`.
 
 ### `trigger_job` types
 

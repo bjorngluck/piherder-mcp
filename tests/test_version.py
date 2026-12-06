@@ -29,6 +29,7 @@ TOOL_NAMES = (
     "set_features",
     "prune_docker",
     "prune_build_cache",
+    "prune_volumes",
     "rename_discovery_device",
     "set_discovery_device_state",
     "replace_stale_mac",

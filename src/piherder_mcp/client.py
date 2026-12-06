@@ -211,6 +211,20 @@ class PiherderClient:
         """Prune the Docker build cache and the buildx cache. One audit row."""
         return self._json("POST", f"/api/v1/servers/{server_id}/docker/build-cache")
 
+    def prune_volumes(
+        self,
+        server_id: int,
+        *,
+        confirm: bool,
+        dry_run: bool,
+    ) -> dict[str, Any]:
+        """Prune unused Docker volumes. dry_run lists them. confirm deletes them."""
+        return self._json(
+            "POST",
+            f"/api/v1/servers/{server_id}/docker/volumes",
+            json={"confirm": confirm is True, "dry_run": dry_run is True},
+        )
+
     def trigger_job(self, server_id: int, body: dict[str, Any]) -> dict[str, Any]:
         """Return the API body on 202 and on 409 (already active)."""
         return self._json(
